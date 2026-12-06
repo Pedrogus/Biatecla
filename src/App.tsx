@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { signIn, getExpiresAt, type SignInResult } from './auth/gis.ts'
 import { ensureFolder } from './drive/folder';
-import { TokenExpiradoError, DriveError } from './drive/api';
+import { TokenExpiradoError, DriveError, driveFetch } from './drive/api';
+import { loadPicker, openUpload } from './picker/picker';
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -20,6 +21,7 @@ const MENSAGENS: Record<Exclude<SignInResult, 'ok'>, string> = {
 function App() {
 
 const [status, setStatus] = useState('');
+
 
 async function handleLogin() {
   const r = await signIn();
@@ -44,6 +46,30 @@ async function handlePasta() {
   }
 }
 
+const [upload, setUpload] = useState('');
+
+
+async function handleUpload() {
+  try {
+    const folderId = await ensureFolder();
+    await loadPicker();
+    const ids = await openUpload(folderId);
+    if (ids.length === 0) {
+      setUpload('Envio cancelado.');
+      return;
+    }
+    // teste do item 1 da seção 13: o arquivo enviado já está autorizado?
+    const res = await driveFetch(`files/${ids[0]}?fields=name,parents`);
+    const file = (await res.json()) as { name: string; parents?: string[] };
+    const naPasta = file.parents?.includes(folderId) ? 'sim' : 'não';
+    setUpload(`Autorizado: ${file.name} (na pasta: ${naPasta})`);
+  } catch (err) {
+    if (err instanceof TokenExpiradoError) setUpload('Sessão expirada. Clique em Entrar com Google.');
+    else if (err instanceof DriveError) setUpload(`Erro do Drive: ${err.status}`);
+    else setUpload('Erro inesperado no envio.');
+  }
+}
+
 
   return (
     <>
@@ -64,6 +90,9 @@ async function handlePasta() {
 
         <button type="button" onClick={handlePasta}>Preparar pasta</button>
         <p>{pasta}</p>
+
+        <button type="button" onClick={handleUpload}>Adicionar livro</button>
+        <p>{upload}</p>
       </section>
     </>
   )

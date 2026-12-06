@@ -151,14 +151,6 @@ function App() {
       {ultimo && <ProgressBox book={ultimo.book} marca={ultimo.marca} onAbrir={abrirLivro} />}
 
       <Shelf books={books} onAbrir={abrirLivro} />
-
-      <Shelf
-        books={books}
-        onAbrir={(book) => {
-          setAviso('');
-          setTela({ tipo: 'leitor', folderId, book });
-        }}
-      />
     </main>
   );
 }

@@ -1,161 +1,140 @@
-// src/App.tsx
 import { useRef, useState } from 'react';
-import { signIn, getExpiresAt, type SignInResult } from './auth/gis';
-import { ensureFolder } from './drive/folder';
-import { TokenExpiradoError, DriveError, driveFetch } from './drive/api';
-import { loadPicker, openUpload, openLink } from './picker/picker';
-import { listBooks, type Book } from './drive/books';
-import { downloadPdf, openPdf, renderPage } from './reader/pdf';
-import heroImg from './assets/hero.png';
-import reactLogo from './assets/react.svg';
-import viteLogo from './assets/vite.svg';
-import './App.css';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { signIn, type SignInResult } from './auth/gis';
+import { LoginScreen } from './auth/LoginScreen';
+import { SITE_NAME } from './config';
+import { ensureFolder } from './drive/folder';
+import { TokenExpiradoError, DriveError } from './drive/api';
+import { listBooks, type Book } from './drive/books';
+import { loadPicker, openUpload, openLink } from './picker/picker';
+import { downloadPdf, openPdf, renderPage } from './reader/pdf';
+import { Shelf } from './shelf/Shelf';
+import './App.css';
 
-const MENSAGENS: Record<Exclude<SignInResult, 'ok'>, string> = {
+type Tela =
+  | { tipo: 'login'; mensagem: string }
+  | { tipo: 'carregando' }
+  | { tipo: 'estante'; folderId: string };
+
+const MENSAGENS_LOGIN: Record<Exclude<SignInResult, 'ok'>, string> = {
   cancelado: 'Login cancelado.',
   popup_bloqueado: 'O navegador bloqueou a janela. Libere os popups deste site.',
   escopos_faltando: 'Marque as duas permissões do Google Drive para usar a biblioteca.',
-  erro: 'Algo deu errado no login. Tente de novo.',
   acesso_restrito: 'Acesso restrito: esta biblioteca é de uma conta só.',
+  erro: 'Algo deu errado no login. Tente de novo.',
 };
 
+const SESSAO_EXPIRADA = 'Sua sessão expirou. Entre de novo para continuar.';
+
 function mensagemDeErro(err: unknown, acao: string): string {
-  if (err instanceof TokenExpiradoError) return 'Sessão expirada. Clique em Entrar com Google.';
   if (err instanceof DriveError) return `Erro do Drive ao ${acao}: ${err.status}`;
   return `Erro inesperado ao ${acao}.`;
 }
 
 function App() {
-  const [status, setStatus] = useState('');
-  const [pasta, setPasta] = useState('');
-  const [upload, setUpload] = useState('');
-  const [vinculo, setVinculo] = useState('');
-  const [lista, setLista] = useState('');
+  const [tela, setTela] = useState<Tela>({ tipo: 'login', mensagem: '' });
   const [books, setBooks] = useState<Book[]>([]);
-  const [leitura, setLeitura] = useState('');
+  const [aviso, setAviso] = useState('');
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const docRef = useRef<PDFDocumentProxy | null>(null);
 
+  function tratarErro(err: unknown, acao: string) {
+    if (err instanceof TokenExpiradoError) {
+      setTela({ tipo: 'login', mensagem: SESSAO_EXPIRADA });
+      return;
+    }
+    setAviso(mensagemDeErro(err, acao));
+  }
 
-  async function handleLogin() {
+  async function handleEntrar() {
     const r = await signIn();
-    if (r === 'ok') {
-      const minutos = Math.round((getExpiresAt() - Date.now()) / 60_000);
-      setStatus(`Conectado, expira em ${minutos} min.`);
-    } else {
-      setStatus(MENSAGENS[r]);
+    if (r !== 'ok') {
+      setTela({ tipo: 'login', mensagem: MENSAGENS_LOGIN[r] });
+      return;
     }
-  }
-
-  async function handlePasta() {
-    try {
-      const id = await ensureFolder();
-      setPasta(`Pasta pronta (ID ${id.slice(0, 6)}…)`);
-    } catch (err) {
-      setPasta(mensagemDeErro(err, 'preparar a pasta'));
-    }
-  }
-
-  async function handleListar() {
+    setTela({ tipo: 'carregando' });
     try {
       const folderId = await ensureFolder();
-      const result = await listBooks(folderId);
-      setBooks(result);
-      setLista(`${result.length} livro(s) na pasta.`);
+      setBooks(await listBooks(folderId));
+      setAviso('');
+      setTela({ tipo: 'estante', folderId });
     } catch (err) {
-      setLista(mensagemDeErro(err, 'listar'));
+      const mensagem =
+        err instanceof TokenExpiradoError ? SESSAO_EXPIRADA : mensagemDeErro(err, 'abrir a biblioteca');
+      setTela({ tipo: 'login', mensagem });
     }
   }
 
-  async function handleUpload() {
+  async function atualizar(folderId: string) {
     try {
-      const folderId = await ensureFolder();
+      setBooks(await listBooks(folderId));
+      setAviso('');
+    } catch (err) {
+      tratarErro(err, 'atualizar');
+    }
+  }
+
+  async function handleAdicionar(folderId: string) {
+    try {
       await loadPicker();
       const ids = await openUpload(folderId);
-      if (ids.length === 0) {
-        setUpload('Envio cancelado.');
-        return;
-      }
-      const res = await driveFetch(`files/${ids[0]}?fields=name,parents`);
-      const file = (await res.json()) as { name: string; parents?: string[] };
-      const naPasta = file.parents?.includes(folderId) ? 'sim' : 'não';
-      setUpload(`Autorizado: ${file.name} (na pasta: ${naPasta})`);
-      await handleListar();
+      if (ids.length > 0) await atualizar(folderId);
     } catch (err) {
-      setUpload(mensagemDeErro(err, 'enviar'));
+      tratarErro(err, 'enviar');
     }
   }
 
-  async function handleVincular() {
+  async function handleVincular(folderId: string) {
     try {
-      const folderId = await ensureFolder();
       await loadPicker();
       const ids = await openLink(folderId);
-      if (ids.length === 0) {
-        setVinculo('Vínculo cancelado.');
-        return;
-      }
-      setVinculo(`${ids.length} livro(s) vinculado(s).`);
-      await handleListar();
+      if (ids.length > 0) await atualizar(folderId);
     } catch (err) {
-      setVinculo(mensagemDeErro(err, 'vincular'));
+      tratarErro(err, 'vincular');
     }
   }
 
   async function handleAbrir(book: Book) {
     const canvas = canvasRef.current;
-    if(!canvas) return;
+    if (!canvas) return;
     try {
-      setLeitura(`Abrindo ${book.name}...`);
       await docRef.current?.loadingTask.destroy();
-      const bytes = await downloadPdf(book.id);
-      const doc = await openPdf(bytes);
+      const doc = await openPdf(await downloadPdf(book.id));
       docRef.current = doc;
       await renderPage(doc, 1, canvas);
-      setLeitura(`${book.name}: ${doc.numPages} página(s).`)
+      setAviso('');
     } catch (err) {
-      setLeitura(mensagemDeErro(err, 'abrir o livro'));
+      tratarErro(err, 'abrir o livro');
     }
-  } 
+  }
+
+  if (tela.tipo === 'login') {
+    return <LoginScreen mensagem={tela.mensagem} onEntrar={handleEntrar} />;
+  }
+
+  if (tela.tipo === 'carregando') {
+    return <p className="carregando">Abrindo a biblioteca…</p>;
+  }
+
+  const { folderId } = tela;
 
   return (
-    <section id="center">
-      <div className="hero">
-        <img src={heroImg} className="base" width="170" height="179" alt="" />
-        <img src={reactLogo} className="framework" alt="React logo" />
-        <img src={viteLogo} className="vite" alt="Vite logo" />
-      </div>
-      <h1>BiaTecla</h1>
+    <main>
+      <header>
+        <h1>{SITE_NAME}</h1>
+        <div className="acoes">
+          <button type="button" onClick={() => handleAdicionar(folderId)}>Adicionar livro</button>
+          <button type="button" onClick={() => handleVincular(folderId)}>Vincular da pasta</button>
+          <button type="button" onClick={() => atualizar(folderId)}>Atualizar</button>
+        </div>
+      </header>
 
-      <button type="button" onClick={handleLogin}>Entrar com Google</button>
-      <p>{status}</p>
+      {aviso && <p role="alert">{aviso}</p>}
 
-      <button type="button" onClick={handlePasta}>Preparar pasta</button>
-      <p>{pasta}</p>
-
-      <button type="button" onClick={handleUpload}>Adicionar livro</button>
-      <p>{upload}</p>
-
-      <button type="button" onClick={handleVincular}>Vincular da pasta</button>
-      <p>{vinculo}</p>
-
-      <button type="button" onClick={handleListar}>Listar livros</button>
-      <p>{lista}</p>
-      <ul>
-        {books.map((book) => (
-          <li key={book.id}>
-            <button type="button" onClick={() => handleAbrir(book)}>
-              {book.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <p>{leitura}</p>
+      <Shelf books={books} onAbrir={handleAbrir} />
       <canvas ref={canvasRef} style={{ maxWidth: '100%' }} />
-    </section>
+    </main>
   );
 }
 

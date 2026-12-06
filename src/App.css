@@ -191,3 +191,7 @@
 .zona:disabled { cursor: default; }
 .zona-esquerda { left: 0; }
 .zona-direita { right: 0; }
+.progresso { display: flex; gap: 1rem; align-items: stretch; text-align: left; padding: 0.75rem; margin: 1rem 0; }
+.mini-lombada { writing-mode: vertical-rl; transform: rotate(180deg); padding: 0.5rem 0.25rem; border: 1px solid currentColor; border-radius: 3px; max-height: 7rem; overflow: hidden; font-size: 0.8rem; }
+.progresso-info { display: flex; flex-direction: column; gap: 0.25rem; justify-content: center; }
+.progresso-info progress { width: 12rem; max-width: 100%; }

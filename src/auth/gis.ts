@@ -32,9 +32,7 @@ export function signIn(): Promise<SignInResult> {
         settle?.('escopos_faltando');
     return;
   }
-    token = resp.access_token;
-    expiresAt = Date.now() + Number(resp.expires_in) * 1000;
-    settle?.('ok');
+    void finishSignIn(resp.access_token, Number(resp.expires_in));
     },
      error_callback: (err) => {
         if (err.type === 'popup_closed') settle?.('cancelado');
@@ -42,7 +40,7 @@ export function signIn(): Promise<SignInResult> {
             else settle?.('erro');
 },
   });
-  const result = new Promise<SignInResult>((resolve) => { settle = resolve; }); // era <boolean>  
+  const result = new Promise<SignInResult>((resolve) => { settle = resolve; });
   client.requestAccessToken(); // tem que rodar dentro do clique
   return result;
 }

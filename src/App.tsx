@@ -7,6 +7,8 @@ import { TokenExpiradoError, DriveError } from './drive/api';
 import { listBooks, type Book } from './drive/books';
 import { loadPicker, openUpload, openLink } from './picker/picker';
 import { carregarProgresso, lerLocal, type Progresso } from './drive/progress';
+import { ProgressBox } from './shelf/ProgressBox';
+import { ultimoLido } from './shelf/progressMath';
 import { Reader } from './reader/Reader';
 import { Shelf } from './shelf/Shelf';
 import './App.css';
@@ -124,7 +126,14 @@ function App() {
     );
   }
 
+  function abrirLivro(book: Book) {
+  setAviso('');
+  setTela({ tipo: 'leitor', folderId, book });
+}
+
   const { folderId } = tela;
+  const ultimo = ultimoLido(progresso, books);
+
 
   return (
     <main>
@@ -138,6 +147,10 @@ function App() {
       </header>
 
       {aviso && <p role="alert">{aviso}</p>}
+
+      {ultimo && <ProgressBox book={ultimo.book} marca={ultimo.marca} onAbrir={abrirLivro} />}
+
+      <Shelf books={books} onAbrir={abrirLivro} />
 
       <Shelf
         books={books}

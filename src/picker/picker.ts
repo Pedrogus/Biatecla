@@ -4,26 +4,40 @@ import { TokenExpiradoError } from "../drive/api";
 let pickerLoaded: Promise<void> | null = null;
 
 export function loadPicker(): Promise<void> {
-    pickerLoaded ??= new Promise<void>((resolve, reject) => {
-        gapi.load('picker', {
-            callback: () => resolve(),
-            onerror: () => reject(new Error('Falha ao carregar o Picker')),
-            timeout: 10_000,
-            ontimeout: () => reject(new Error('O Picker demorou demmais para carregar')),
-        });
+  pickerLoaded ??= new Promise<void>((resolve, reject) => {
+    gapi.load('picker', {
+      callback: () => resolve(),
+      onerror: () => reject(new Error('Falha ao carregar o Picker')),
+      timeout: 10_000,
+      ontimeout: () => reject(new Error('O Picker demorou demais para carregar')),
     });
-    return pickerLoaded;
+  });
+  return pickerLoaded;
+}
+
+export function openUpload(folderId: string): Promise<string[]> {
+  const view = new google.picker.DocsUploadView().setParent(folderId);
+  return showPicker(view, false);
+}
+
+export function openLink(folderId: string): Promise<string[]> {
+  const view = new google.picker.DocsView(google.picker.ViewId.DOCS);
+  view.setMimeTypes('application/pdf');
+  view.setParent(folderId);
+  view.setMode(google.picker.DocsViewMode.LIST);
+  return showPicker(view, true);
 }
 
 
-export function openUpload(folderId: string): Promise<string[]> {
+function showPicker(
+  view: google.picker.DocsUploadView | google.picker.DocsView,
+  multiselect: boolean,
+): Promise<string[]> {
   const token = getToken();
   if (!token) return Promise.reject(new TokenExpiradoError());
 
   return new Promise<string[]>((resolve) => {
-    const view = new google.picker.DocsUploadView().setParent(folderId);
-
-    new google.picker.PickerBuilder()
+    let builder = new google.picker.PickerBuilder()
       .addView(view)
       .setOAuthToken(token)
       .setDeveloperKey(import.meta.env.VITE_API_KEY)
@@ -34,8 +48,12 @@ export function openUpload(folderId: string): Promise<string[]> {
         } else if (data.action === google.picker.Action.CANCEL) {
           resolve([]);
         }
-      })
-      .build()
-      .setVisible(true);
+      });
+
+    if (multiselect) {
+      builder = builder.enableFeature(google.picker.Feature.MULTISELECT_ENABLED);
+    }
+
+    builder.build().setVisible(true);
   });
 }

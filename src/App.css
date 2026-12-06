@@ -182,3 +182,12 @@
     border-right-color: var(--border);
   }
 }
+
+.leitor { display: flex; flex-direction: column; height: 100dvh; }
+.leitor-topo { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 1rem; }
+.leitor-topo h2 { flex: 1; margin: 0; font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.carta { position: relative; flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.zona { position: absolute; top: 0; bottom: 0; width: 30%; background: transparent; border: 0; cursor: pointer; }
+.zona:disabled { cursor: default; }
+.zona-esquerda { left: 0; }
+.zona-direita { right: 0; }

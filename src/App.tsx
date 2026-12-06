@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import type { PDFDocumentProxy } from 'pdfjs-dist';
+import { useState } from 'react';
 import { signIn, type SignInResult } from './auth/gis';
 import { LoginScreen } from './auth/LoginScreen';
 import { SITE_NAME } from './config';
@@ -7,14 +6,15 @@ import { ensureFolder } from './drive/folder';
 import { TokenExpiradoError, DriveError } from './drive/api';
 import { listBooks, type Book } from './drive/books';
 import { loadPicker, openUpload, openLink } from './picker/picker';
-import { downloadPdf, openPdf, renderPage } from './reader/pdf';
+import { Reader } from './reader/Reader';
 import { Shelf } from './shelf/Shelf';
 import './App.css';
 
 type Tela =
   | { tipo: 'login'; mensagem: string }
   | { tipo: 'carregando' }
-  | { tipo: 'estante'; folderId: string };
+  | { tipo: 'estante'; folderId: string }
+  | { tipo: 'leitor'; folderId: string; book: Book };
 
 const MENSAGENS_LOGIN: Record<Exclude<SignInResult, 'ok'>, string> = {
   cancelado: 'Login cancelado.',
@@ -36,15 +36,14 @@ function App() {
   const [books, setBooks] = useState<Book[]>([]);
   const [aviso, setAviso] = useState('');
 
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const docRef = useRef<PDFDocumentProxy | null>(null);
-
-  function tratarErro(err: unknown, acao: string) {
+  /** Token vencido volta para o login; os outros erros viram aviso na estante. */
+  function tratarErro(err: unknown, acao: string, folderId: string) {
     if (err instanceof TokenExpiradoError) {
       setTela({ tipo: 'login', mensagem: SESSAO_EXPIRADA });
       return;
     }
     setAviso(mensagemDeErro(err, acao));
+    setTela({ tipo: 'estante', folderId });
   }
 
   async function handleEntrar() {
@@ -71,7 +70,7 @@ function App() {
       setBooks(await listBooks(folderId));
       setAviso('');
     } catch (err) {
-      tratarErro(err, 'atualizar');
+      tratarErro(err, 'atualizar', folderId);
     }
   }
 
@@ -81,7 +80,7 @@ function App() {
       const ids = await openUpload(folderId);
       if (ids.length > 0) await atualizar(folderId);
     } catch (err) {
-      tratarErro(err, 'enviar');
+      tratarErro(err, 'enviar', folderId);
     }
   }
 
@@ -91,21 +90,7 @@ function App() {
       const ids = await openLink(folderId);
       if (ids.length > 0) await atualizar(folderId);
     } catch (err) {
-      tratarErro(err, 'vincular');
-    }
-  }
-
-  async function handleAbrir(book: Book) {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    try {
-      await docRef.current?.loadingTask.destroy();
-      const doc = await openPdf(await downloadPdf(book.id));
-      docRef.current = doc;
-      await renderPage(doc, 1, canvas);
-      setAviso('');
-    } catch (err) {
-      tratarErro(err, 'abrir o livro');
+      tratarErro(err, 'vincular', folderId);
     }
   }
 
@@ -115,6 +100,17 @@ function App() {
 
   if (tela.tipo === 'carregando') {
     return <p className="carregando">Abrindo a biblioteca…</p>;
+  }
+
+  if (tela.tipo === 'leitor') {
+    const { folderId, book } = tela;
+    return (
+      <Reader
+        book={book}
+        onVoltar={() => setTela({ tipo: 'estante', folderId })}
+        onErro={(err) => tratarErro(err, 'abrir o livro', folderId)}
+      />
+    );
   }
 
   const { folderId } = tela;
@@ -132,8 +128,13 @@ function App() {
 
       {aviso && <p role="alert">{aviso}</p>}
 
-      <Shelf books={books} onAbrir={handleAbrir} />
-      <canvas ref={canvasRef} style={{ maxWidth: '100%' }} />
+      <Shelf
+        books={books}
+        onAbrir={(book) => {
+          setAviso('');
+          setTela({ tipo: 'leitor', folderId, book });
+        }}
+      />
     </main>
   );
 }

@@ -3,6 +3,7 @@ import { signIn, getExpiresAt, type SignInResult } from './auth/gis.ts'
 import { ensureFolder } from './drive/folder';
 import { TokenExpiradoError, DriveError, driveFetch } from './drive/api';
 import { loadPicker, openUpload } from './picker/picker';
+import { listBooks, type Book } from './drive/books';
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -63,6 +64,7 @@ async function handleUpload() {
     const file = (await res.json()) as { name: string; parents?: string[] };
     const naPasta = file.parents?.includes(folderId) ? 'sim' : 'não';
     setUpload(`Autorizado: ${file.name} (na pasta: ${naPasta})`);
+    await handleListar();
   } catch (err) {
     if (err instanceof TokenExpiradoError) setUpload('Sessão expirada. Clique em Entrar com Google.');
     else if (err instanceof DriveError) setUpload(`Erro do Drive: ${err.status}`);
@@ -70,6 +72,21 @@ async function handleUpload() {
   }
 }
 
+const [books, setBooks] = useState<Book[]>([]);
+const [lista, setLista] = useState('');
+
+async function handleListar() {
+  try {
+    const folderId = await ensureFolder();
+    const result = await listBooks(folderId);
+    setBooks(result);
+    setLista(`${result.length} livro(s) na pasta.`);
+  } catch (err) {
+    if (err instanceof TokenExpiradoError) setLista('Sessão expirada. Clique em Entrar com Google.');
+    else if (err instanceof DriveError) setLista(`Erro do Drive: ${err.status}`);
+    else setLista('Erro inesperado ao listar.');
+  }
+}
 
   return (
     <>
@@ -85,6 +102,7 @@ async function handleUpload() {
             Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
           </p>
         </div>
+
        <button type="button" onClick={handleLogin}>Entrar com Google</button>
         <p>{status}</p>
 
@@ -93,6 +111,10 @@ async function handleUpload() {
 
         <button type="button" onClick={handleUpload}>Adicionar livro</button>
         <p>{upload}</p>
+
+        <button type="button" onClick={handleListar}>Listar livros</button>
+        <p>{lista}</p>
+        <ul> {books.map((book) => ( <li key={book.id}>{book.name}</li> ))} </ul>
       </section>
     </>
   )

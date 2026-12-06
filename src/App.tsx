@@ -17,6 +17,7 @@ const MENSAGENS: Record<Exclude<SignInResult, 'ok'>, string> = {
   popup_bloqueado: 'O navegador bloqueou a janela. Libere os popups deste site.',
   escopos_faltando: 'Marque as duas permissões do Google Drive para usar a biblioteca.',
   erro: 'Algo deu errado no login. Tente de novo.',
+  acesso_restrito: 'Acesso restrito: esta biblioteca é de uma conta só.',
 };
 
 function mensagemDeErro(err: unknown, acao: string): string {

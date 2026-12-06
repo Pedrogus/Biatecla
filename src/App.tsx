@@ -1,14 +1,16 @@
 // src/App.tsx
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { signIn, getExpiresAt, type SignInResult } from './auth/gis';
 import { ensureFolder } from './drive/folder';
 import { TokenExpiradoError, DriveError, driveFetch } from './drive/api';
 import { loadPicker, openUpload, openLink } from './picker/picker';
 import { listBooks, type Book } from './drive/books';
+import { downloadPdf, openPdf, renderPage } from './reader/pdf';
 import heroImg from './assets/hero.png';
 import reactLogo from './assets/react.svg';
 import viteLogo from './assets/vite.svg';
 import './App.css';
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 
 const MENSAGENS: Record<Exclude<SignInResult, 'ok'>, string> = {
   cancelado: 'Login cancelado.',
@@ -17,7 +19,6 @@ const MENSAGENS: Record<Exclude<SignInResult, 'ok'>, string> = {
   erro: 'Algo deu errado no login. Tente de novo.',
 };
 
-/** Transforma qualquer erro numa frase para a tela. */
 function mensagemDeErro(err: unknown, acao: string): string {
   if (err instanceof TokenExpiradoError) return 'Sessão expirada. Clique em Entrar com Google.';
   if (err instanceof DriveError) return `Erro do Drive ao ${acao}: ${err.status}`;
@@ -31,6 +32,11 @@ function App() {
   const [vinculo, setVinculo] = useState('');
   const [lista, setLista] = useState('');
   const [books, setBooks] = useState<Book[]>([]);
+  const [leitura, setLeitura] = useState('');
+
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const docRef = useRef<PDFDocumentProxy | null>(null);
+
 
   async function handleLogin() {
     const r = await signIn();
@@ -97,6 +103,22 @@ function App() {
     }
   }
 
+  async function handleAbrir(book: Book) {
+    const canvas = canvasRef.current;
+    if(!canvas) return;
+    try {
+      setLeitura(`Abrindo ${book.name}...`);
+      await docRef.current?.loadingTask.destroy();
+      const bytes = await downloadPdf(book.id);
+      const doc = await openPdf(bytes);
+      docRef.current = doc;
+      await renderPage(doc, 1, canvas);
+      setLeitura(`${book.name}: ${doc.numPages} página(s).`)
+    } catch (err) {
+      setLeitura(mensagemDeErro(err, 'abrir o livro'));
+    }
+  } 
+
   return (
     <section id="center">
       <div className="hero">
@@ -122,9 +144,16 @@ function App() {
       <p>{lista}</p>
       <ul>
         {books.map((book) => (
-          <li key={book.id}>{book.name}</li>
+          <li key={book.id}>
+            <button type="button" onClick={() => handleAbrir(book)}>
+              {book.name}
+            </button>
+          </li>
         ))}
       </ul>
+
+      <p>{leitura}</p>
+      <canvas ref={canvasRef} style={{ maxWidth: '100%' }} />
     </section>
   );
 }

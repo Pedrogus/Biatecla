@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { signIn, getExpiresAt, type SignInResult } from './auth/gis.ts'
+import { ensureFolder } from './drive/folder';
+import { TokenExpiradoError, DriveError } from './drive/api';
 import heroImg from './assets/hero.png'
 import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
@@ -29,6 +31,20 @@ async function handleLogin() {
   }
 }
 
+const [pasta, setPasta] = useState('');
+
+async function handlePasta() {
+  try {
+    const id = await ensureFolder();
+    setPasta(`Pasta pronta (ID ${id.slice(0, 6)}…)`);
+  } catch (err) {
+    if (err instanceof TokenExpiradoError) setPasta('Sessão expirada. Clique em Entrar com Google.');
+    else if (err instanceof DriveError) setPasta(`Erro do Drive: ${err.status}`);
+    else setPasta('Erro inesperado ao preparar a pasta.');
+  }
+}
+
+
   return (
     <>
       <section id="center">
@@ -38,13 +54,16 @@ async function handleLogin() {
           <img src={viteLogo} className="vite" alt="Vite logo" />
         </div>
         <div>
-          <h1>Get started</h1>
+          <h1>BiaTecla</h1>
           <p>
             Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
           </p>
         </div>
        <button type="button" onClick={handleLogin}>Entrar com Google</button>
         <p>{status}</p>
+
+        <button type="button" onClick={handlePasta}>Preparar pasta</button>
+        <p>{pasta}</p>
       </section>
     </>
   )

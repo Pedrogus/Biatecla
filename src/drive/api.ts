@@ -37,7 +37,8 @@ export async function driveFetch(path: string, init: RequestInit = {}): Promise<
 
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);
-    const res = await fetch(DRIVE_API_BASE + path, { ...init, headers });
+    const url = path.startsWith('https://') ? path : DRIVE_API_BASE + path;
+    const res = await fetch(url, { ...init, headers });
 
     if (res.ok) return res;
     if (res.status === 401) throw new TokenExpiradoError();

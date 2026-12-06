@@ -10,6 +10,8 @@ import { driveFetch } from '../drive/api';
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
+const PDFJS_BASE = `${import.meta.env.BASE_URL}pdfjs/`;
+
 const tarefas = new WeakMap<HTMLCanvasElement, RenderTask>();
 const pedidos = new WeakMap<HTMLCanvasElement, number>();
 
@@ -26,7 +28,13 @@ export async function downloadPdf(id: string): Promise<Uint8Array> {
 
 
 export function openPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
-  return getDocument({ data: bytes }).promise;
+  return getDocument({
+    data: bytes,
+    wasmUrl: `${PDFJS_BASE}wasm/`,
+    cMapUrl: `${PDFJS_BASE}cmaps/`,
+    standardFontDataUrl: `${PDFJS_BASE}standard_fonts/`,
+    iccUrl: `${PDFJS_BASE}iccs/`,
+  }).promise;
 }
 
 export async function renderPage(

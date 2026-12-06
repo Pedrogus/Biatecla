@@ -6,6 +6,7 @@ import { ensureFolder } from './drive/folder';
 import { TokenExpiradoError, DriveError } from './drive/api';
 import { listBooks, type Book } from './drive/books';
 import { loadPicker, openUpload, openLink } from './picker/picker';
+import { carregarProgresso, lerLocal, type Progresso } from './drive/progress';
 import { Reader } from './reader/Reader';
 import { Shelf } from './shelf/Shelf';
 import './App.css';
@@ -34,6 +35,7 @@ function mensagemDeErro(err: unknown, acao: string): string {
 function App() {
   const [tela, setTela] = useState<Tela>({ tipo: 'login', mensagem: '' });
   const [books, setBooks] = useState<Book[]>([]);
+  const [progresso, setProgresso] = useState<Progresso>({});
   const [aviso, setAviso] = useState('');
 
   /** Token vencido volta para o login; os outros erros viram aviso na estante. */
@@ -56,6 +58,11 @@ function App() {
     try {
       const folderId = await ensureFolder();
       setBooks(await listBooks(folderId));
+      try {
+      setProgresso(await carregarProgresso());
+      } catch {
+       setProgresso(lerLocal()); // sem o Drive, ao menos o deste aparelho
+    }
       setAviso('');
       setTela({ tipo: 'estante', folderId });
     } catch (err) {
@@ -107,7 +114,11 @@ function App() {
     return (
       <Reader
         book={book}
-        onVoltar={() => setTela({ tipo: 'estante', folderId })}
+        paginaInicial={progresso[book.id]?.page ?? 1}
+        onVoltar={() => {
+        setProgresso(lerLocal());
+        setTela({ tipo: 'estante', folderId });
+        }}
         onErro={(err) => tratarErro(err, 'abrir o livro', folderId)}
       />
     );

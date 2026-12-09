@@ -242,3 +242,37 @@
   white-space: nowrap;
   font-size: 0.85rem;
 }
+
+/* src/App.css (card da lombada, RF-10) */
+.lombada.card {
+  flex-basis: 15rem;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  text-align: left;
+  transform: none;
+  overflow: hidden;
+}
+.card-titulo { font-weight: 700; font-size: 0.95rem; }
+.card-data { font-size: 0.8rem; opacity: 0.9; }
+.card-tags { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.tag { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 999px; background: rgb(255 255 255 / 0.2); }
+.card-resumo {
+  font-size: 0.8rem;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+  overflow: hidden;
+}
+
+/* src/App.css (formulário de detalhes) */
+.detalhes { width: min(32rem, 92vw); border-radius: 8px; padding: 1.25rem; }
+.detalhes::backdrop { background: rgb(0 0 0 / 0.55); }
+.detalhes form { display: flex; flex-direction: column; gap: 0.9rem; }
+.detalhes h2 { margin: 0; font-size: 1.1rem; }
+.detalhes label { display: flex; flex-direction: column; gap: 0.3rem; text-align: left; }
+.detalhes textarea { resize: vertical; font: inherit; }
+.detalhes-acoes { display: flex; justify-content: flex-end; gap: 0.5rem; }

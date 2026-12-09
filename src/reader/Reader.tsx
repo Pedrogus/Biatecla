@@ -17,9 +17,10 @@ interface ReaderProps {
   paginaInicial: number;
   onVoltar: () => void;
   onErro: (err: unknown) => void;
+  onDetalhes: () => void;
 }
 
-export function Reader({ book, paginaInicial, onVoltar, onErro }: ReaderProps) {
+export function Reader({ book, paginaInicial, onVoltar, onErro, onDetalhes }: ReaderProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
   const [modo, setModo] = useState<Modo>('carta'); // salvar a escolha é o RF-26 (Fase 2)

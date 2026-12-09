@@ -1,4 +1,3 @@
-// src/reader/pdf.ts
 import {
   AbortException,
   getDocument,

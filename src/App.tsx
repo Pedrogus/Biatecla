@@ -1,3 +1,4 @@
+// src/App.tsx
 import { useState } from 'react';
 import { signIn, type SignInResult } from './auth/gis';
 import { LoginScreen } from './auth/LoginScreen';
@@ -5,11 +6,13 @@ import { SITE_NAME } from './config';
 import { ensureFolder } from './drive/folder';
 import { TokenExpiradoError, DriveError } from './drive/api';
 import { listBooks, type Book } from './drive/books';
-import { loadPicker, openUpload, openLink } from './picker/picker';
+import { hojeEmSaoPaulo, salvarMetadados } from './drive/metadata';
 import { carregarProgresso, lerLocal, type Progresso } from './drive/progress';
+import { loadPicker, openUpload, openLink } from './picker/picker';
+import { Reader } from './reader/Reader';
+import { EditDetails } from './shelf/EditDetails';
 import { ProgressBox } from './shelf/ProgressBox';
 import { ultimoLido } from './shelf/progressMath';
-import { Reader } from './reader/Reader';
 import { Shelf } from './shelf/Shelf';
 import './App.css';
 
@@ -39,6 +42,7 @@ function App() {
   const [books, setBooks] = useState<Book[]>([]);
   const [progresso, setProgresso] = useState<Progresso>({});
   const [aviso, setAviso] = useState('');
+  const [editando, setEditando] = useState<Book | null>(null);
 
   /** Token vencido volta para o login; os outros erros viram aviso na estante. */
   function tratarErro(err: unknown, acao: string, folderId: string) {
@@ -48,6 +52,13 @@ function App() {
     }
     setAviso(mensagemDeErro(err, acao));
     setTela({ tipo: 'estante', folderId });
+  }
+
+  /** Troca o livro na lista e, se ele estiver aberto, no leitor também. */
+  function livroAtualizado(novo: Book) {
+    setBooks((lista) => lista.map((b) => (b.id === novo.id ? novo : b)));
+    setTela((t) => (t.tipo === 'leitor' && t.book.id === novo.id ? { ...t, book: novo } : t));
+    setEditando(null);
   }
 
   async function handleEntrar() {
@@ -61,10 +72,10 @@ function App() {
       const folderId = await ensureFolder();
       setBooks(await listBooks(folderId));
       try {
-      setProgresso(await carregarProgresso());
+        setProgresso(await carregarProgresso());
       } catch {
-       setProgresso(lerLocal()); // sem o Drive, ao menos o deste aparelho
-    }
+        setProgresso(lerLocal()); // sem o Drive, ao menos o deste aparelho
+      }
       setAviso('');
       setTela({ tipo: 'estante', folderId });
     } catch (err) {
@@ -87,7 +98,12 @@ function App() {
     try {
       await loadPicker();
       const ids = await openUpload(folderId);
-      if (ids.length > 0) await atualizar(folderId);
+      if (ids.length === 0) return;
+
+      const hoje = hojeEmSaoPaulo(); // opção 1: a data do envio, editável depois
+      const salvos = await Promise.all(ids.map((id) => salvarMetadados(id, { d: hoje })));
+      await atualizar(folderId);
+      setEditando(salvos[0] ?? null); // abre o formulário para o resumo
     } catch (err) {
       tratarErro(err, 'enviar', folderId);
     }
@@ -103,6 +119,10 @@ function App() {
     }
   }
 
+  const formulario = editando && (
+    <EditDetails book={editando} onSalvo={livroAtualizado} onFechar={() => setEditando(null)} />
+  );
+
   if (tela.tipo === 'login') {
     return <LoginScreen mensagem={tela.mensagem} onEntrar={handleEntrar} />;
   }
@@ -114,26 +134,29 @@ function App() {
   if (tela.tipo === 'leitor') {
     const { folderId, book } = tela;
     return (
-      <Reader
-        book={book}
-        paginaInicial={progresso[book.id]?.page ?? 1}
-        onVoltar={() => {
-        setProgresso(lerLocal());
-        setTela({ tipo: 'estante', folderId });
-        }}
-        onErro={(err) => tratarErro(err, 'abrir o livro', folderId)}
-      />
+      <>
+        <Reader
+          book={book}
+          paginaInicial={progresso[book.id]?.page ?? 1}
+          onVoltar={() => {
+            setProgresso(lerLocal());
+            setTela({ tipo: 'estante', folderId });
+          }}
+          onErro={(err) => tratarErro(err, 'abrir o livro', folderId)}
+          onDetalhes={() => setEditando(book)}
+        />
+        {formulario}
+      </>
     );
   }
-
-  function abrirLivro(book: Book) {
-  setAviso('');
-  setTela({ tipo: 'leitor', folderId, book });
-}
 
   const { folderId } = tela;
   const ultimo = ultimoLido(progresso, books);
 
+  function abrirLivro(book: Book) {
+    setAviso('');
+    setTela({ tipo: 'leitor', folderId, book });
+  }
 
   return (
     <main>
@@ -151,6 +174,7 @@ function App() {
       {ultimo && <ProgressBox book={ultimo.book} marca={ultimo.marca} onAbrir={abrirLivro} />}
 
       <Shelf books={books} onAbrir={abrirLivro} />
+      {formulario}
     </main>
   );
 }

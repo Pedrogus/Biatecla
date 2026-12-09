@@ -1,11 +1,16 @@
+// src/reader/Reader.tsx
 import { useEffect, useRef, useState } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
-import type { Book } from '../drive/books';
+import { tituloDoLivro, type Book } from '../drive/books';
 import { gravarAgora, marcarPagina } from '../drive/progress';
 import { downloadPdf, openPdf } from './pdf';
+import { useCelular } from './hooks';
+import { BookMode } from './BookMode';
 import { LetterMode } from './LetterMode';
 
 const LIMITE_VOLTAR_MS = 1000;
+
+type Modo = 'livro' | 'carta';
 
 interface ReaderProps {
   book: Book;
@@ -17,14 +22,18 @@ interface ReaderProps {
 export function Reader({ book, paginaInicial, onVoltar, onErro }: ReaderProps) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
   const [page, setPage] = useState(1);
+  const [modo, setModo] = useState<Modo>('carta'); // salvar a escolha é o RF-26 (Fase 2)
   const [saindo, setSaindo] = useState(false);
+
+  const ehCelular = useCelular();
+  const modoEfetivo: Modo = ehCelular ? 'carta' : modo; // RF-28
+  const passo = modoEfetivo === 'livro' ? 2 : 1;
 
   const onErroRef = useRef(onErro);
   useEffect(() => {
     onErroRef.current = onErro;
   });
 
-  // a página inicial só vale na abertura; guardada num ref para não refazer o download
   const inicialRef = useRef(paginaInicial);
 
   useEffect(() => {
@@ -59,15 +68,20 @@ export function Reader({ book, paginaInicial, onVoltar, onErro }: ReaderProps) {
     marcarPagina(book.id, nova, doc.numPages);
   }
 
+  const anterior = () => irPara(Math.max(page - passo, 1));
+  const proxima = () => irPara(page + passo);
+
   async function handleVoltar() {
     setSaindo(true);
-    // grava antes de sair, mas não segura a tela mais de 1 s (o local já guardou)
     const espera = new Promise<void>((resolve) => setTimeout(resolve, LIMITE_VOLTAR_MS));
     await Promise.race([gravarAgora().catch(() => undefined), espera]);
     onVoltar();
   }
 
-  const titulo = book.name.replace(/\.pdf$/i, '');
+  function contador(total: number): string {
+    if (modoEfetivo === 'livro' && page + 1 <= total) return `${page} e ${page + 1} de ${total}`;
+    return `${page} de ${total}`;
+  }
 
   return (
     <div className="leitor">
@@ -75,23 +89,21 @@ export function Reader({ book, paginaInicial, onVoltar, onErro }: ReaderProps) {
         <button type="button" onClick={handleVoltar} disabled={saindo} aria-label="Voltar para a estante">
           &lt;
         </button>
-        <h2>{titulo}</h2>
-        {doc && (
-          <span>
-            {page} de {doc.numPages}
-          </span>
+        <h2>{tituloDoLivro(book)}</h2>
+        {doc && <span>{contador(doc.numPages)}</span>}
+        {!ehCelular && (
+          <button type="button" onClick={() => setModo(modo === 'livro' ? 'carta' : 'livro')}>
+            {modo === 'livro' ? 'Modo Carta' : 'Modo Livro'}
+          </button>
         )}
       </header>
 
-      {doc ? (
-        <LetterMode
-          doc={doc}
-          page={page}
-          onAnterior={() => irPara(page - 1)}
-          onProxima={() => irPara(page + 1)}
-        />
-      ) : (
-        <p className="carregando">Abrindo o livro…</p>
+      {!doc && <p className="carregando">Abrindo o livro…</p>}
+      {doc && modoEfetivo === 'carta' && (
+        <LetterMode doc={doc} page={page} onAnterior={anterior} onProxima={proxima} />
+      )}
+      {doc && modoEfetivo === 'livro' && (
+        <BookMode doc={doc} page={page} onAnterior={anterior} onProxima={proxima} />
       )}
     </div>
   );

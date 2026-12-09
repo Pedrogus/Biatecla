@@ -1,0 +1,88 @@
+<!-- public/privacidade/index.html -->
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Política de privacidade · Biatecla</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 4rem;
+        color: #222;
+        background: #fbf8f2;
+      }
+      h1 { font-size: 1.6rem; margin-bottom: 0.25rem; }
+      h2 { font-size: 1.15rem; margin-top: 2rem; }
+      .data { color: #666; margin-top: 0; }
+      code { background: #eee; padding: 0.05rem 0.3rem; border-radius: 3px; }
+      a { color: #2f4f6f; }
+    </style>
+  </head>
+  <body>
+    <h1>Política de privacidade</h1>
+    <p class="data">Biatecla · atualizada em 08/12/2026</p>
+
+    <p>
+      A Biatecla é uma biblioteca pessoal de ensaios em PDF, feita como presente e usada por uma
+      única conta Google. Ela funciona inteiramente no seu navegador: não existe servidor da
+      Biatecla guardando ou recebendo os seus dados.
+    </p>
+
+    <h2>O que o app acessa</h2>
+    <ul>
+      <li>
+        <strong>Arquivos do Google Drive</strong> (<code>drive.file</code>): somente os PDFs que você
+        envia pelo app ou seleciona no seletor do Google, e a pasta "Depósito Biatecla" criada pelo
+        app. Os demais arquivos do seu Drive ficam invisíveis para o app.
+      </li>
+      <li>
+        <strong>Pasta de dados do app</strong> (<code>drive.appdata</code>): uma pasta oculta no seu
+        Drive onde o app guarda a última página lida de cada livro, para continuar a leitura em outro
+        aparelho.
+      </li>
+      <li>
+        <strong>Endereço de e-mail</strong> (<code>openid</code> e <code>email</code>): usado só para
+        conferir se a conta é a autorizada a usar a biblioteca. O e-mail não é gravado em lugar
+        nenhum.
+      </li>
+    </ul>
+
+    <h2>O que fica no seu navegador</h2>
+    <p>
+      O token de acesso do Google fica só na memória enquanto a página está aberta e some ao fechar
+      ou recarregar. No armazenamento do navegador ficam apenas um identificador deste aparelho, as
+      páginas lidas e as capas dos livros, para o app abrir mais rápido.
+    </p>
+
+    <h2>O que o app não faz</h2>
+    <ul>
+      <li>Não envia seus arquivos nem seus dados para nenhum servidor além do próprio Google.</li>
+      <li>Não compartilha, vende nem usa seus dados para publicidade.</li>
+      <li>Não lê, altera nem apaga arquivos que você não abriu pelo app.</li>
+    </ul>
+
+    <h2>Uso dos dados do Google</h2>
+    <p>
+      O uso de informações recebidas das APIs do Google segue a
+      <a href="https://developers.google.com/terms/api-services-user-data-policy">
+        Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de Uso
+      Limitado.
+    </p>
+
+    <h2>Como revogar o acesso</h2>
+    <p>
+      A qualquer momento, em <strong>Conta do Google &gt; Segurança &gt; Apps de terceiros com
+      acesso à conta</strong>, remova a Biatecla. Os seus PDFs continuam no seu Drive. A pasta oculta
+      com as páginas lidas é apagada pelo Google junto com o acesso.
+    </p>
+
+    <h2>Contato</h2>
+    <p>Dúvidas sobre esta política: <a href="mailto:pedrojuchimiuk@gmail.com">SEU-EMAIL@exemplo.com</a>.</p>
+
+    <p><a href="/">Voltar para a Biatecla</a></p>
+  </body>
+</html>

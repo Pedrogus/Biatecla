@@ -1,3 +1,4 @@
+// src/shelf/ProgressBox.tsx
 import { tituloDoLivro, type Book } from '../drive/books';
 import type { Marca } from '../drive/progress';
 import { porcentagem } from './progressMath';
@@ -16,7 +17,7 @@ export function ProgressBox({ book, marca, onAbrir }: ProgressBoxProps) {
   return (
     <button
       type="button"
-      className="progresso"
+      className="quadro progresso"
       onClick={() => onAbrir(book)}
       aria-label={`Continuar ${titulo} na página ${marca.page}`}
     >
@@ -26,7 +27,7 @@ export function ProgressBox({ book, marca, onAbrir }: ProgressBoxProps) {
       <span className="progresso-info">
         <strong>{titulo}</strong>
         <span>Página atual = {marca.page}</span>
-        <span>{pct}% lido</span>
+        <span className="progresso-pct">{pct}%</span>
         <progress value={marca.page} max={marca.numPages} />
       </span>
     </button>

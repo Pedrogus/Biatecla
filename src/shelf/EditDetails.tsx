@@ -62,7 +62,8 @@ export function EditDetails({ book, onSalvo, onFechar }: EditDetailsProps) {
           <button type="button" onClick={() => dialogRef.current?.close()}>
             Cancelar
           </button>
-          <button type="submit" disabled={salvando}>
+          <button type="submit" className="botao-principal" disabled={salvando}>
+
             {salvando ? 'Salvando…' : 'Salvar'}
           </button>
         </div>

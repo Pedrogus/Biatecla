@@ -1,4 +1,5 @@
-import { getToken, getExpiresAt } from '../auth/gis';
+import { getToken, getExpiresAt, avisarSessaoExpirada  } from '../auth/gis';
+
 
 const DRIVE_API_BASE = 'https://www.googleapis.com/drive/v3/';
 const MAX_TENTATIVAS = 5;
@@ -29,11 +30,16 @@ interface DriveErrorBody {
   error?: { errors?: { reason?: string }[] };
 }
 
+function sessaoExpirou(): never {
+  avisarSessaoExpirada();
+  throw new TokenExpiradoError();
+}
 
 export async function driveFetch(path: string, init: RequestInit = {}): Promise<Response> {
   for (let tentativa = 0; ; tentativa++) {
     const token = getToken();
-    if (!token || Date.now() >= getExpiresAt()) throw new TokenExpiradoError();
+    if (!token || Date.now() >= getExpiresAt()) sessaoExpirou();
+
 
     const headers = new Headers(init.headers);
     headers.set('Authorization', `Bearer ${token}`);
@@ -41,7 +47,7 @@ export async function driveFetch(path: string, init: RequestInit = {}): Promise<
     const res = await fetch(url, { ...init, headers });
 
     if (res.ok) return res;
-    if (res.status === 401) throw new TokenExpiradoError();
+    if (res.status === 401) sessaoExpirou();
 
     const reason = await readReason(res);
     const ehCota =

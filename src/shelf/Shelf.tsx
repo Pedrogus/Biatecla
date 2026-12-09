@@ -27,7 +27,7 @@ export function Shelf({ books, onAbrir }: ShelfProps) {
   const [selecionado, setSelecionado] = useState<string | null>(null);
 
   if (books.length === 0) {
-    return <p>Nenhum livro ainda. Use "Adicionar livro" para enviar o primeiro PDF.</p>;
+  return <p className="estante-vazia">Nenhum livro ainda. Use "Adicionar livro" para enviar o primeiro PDF.</p>;
   }
 
   return (

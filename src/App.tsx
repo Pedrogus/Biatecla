@@ -1,20 +1,21 @@
 // src/App.tsx
-import { useState } from 'react';
-import { signIn, type SignInResult } from './auth/gis';
+import { useEffect, useState } from 'react';
+import { signIn, renovar, onSessao, type EstadoSessao, type SignInResult } from './auth/gis';
 import { LoginScreen } from './auth/LoginScreen';
 import { SITE_NAME } from './config';
 import { ensureFolder } from './drive/folder';
 import { TokenExpiradoError, DriveError } from './drive/api';
 import { listBooks, type Book } from './drive/books';
 import { hojeEmSaoPaulo, salvarMetadados } from './drive/metadata';
-import { carregarProgresso, lerLocal, type Progresso } from './drive/progress';
+import { carregarProgresso, gravarAgora, lerLocal, type Progresso } from './drive/progress';
 import { loadPicker, openUpload, openLink } from './picker/picker';
 import { Reader } from './reader/Reader';
+import { filtrarLivros, ordenarLivros, type Ordem } from './search/search';
 import { EditDetails } from './shelf/EditDetails';
 import { ProgressBox } from './shelf/ProgressBox';
 import { ultimoLido } from './shelf/progressMath';
-import { filtrarLivros, ordenarLivros, type Ordem } from './search/search';
 import { Shelf } from './shelf/Shelf';
+import { DepotBox } from './shelf/DepotBox';
 import './App.css';
 
 type Tela =
@@ -46,15 +47,33 @@ function App() {
   const [editando, setEditando] = useState<Book | null>(null);
   const [termo, setTermo] = useState('');
   const [ordem, setOrdem] = useState<Ordem>('recentes');
+  const [sessao, setSessao] = useState<EstadoSessao | null>(null);
+  const [falhaRenovar, setFalhaRenovar] = useState('');
 
-  /** Token vencido volta para o login; os outros erros viram aviso na estante. */
+  // ouve "vai expirar" e "expirou" vindos do gis.ts e do driveFetch (RNF-05)
+  useEffect(() => onSessao(setSessao), []);
+
+  /** Token vencido fica com a barra "Continuar"; os outros erros viram aviso na estante. */
   function tratarErro(err: unknown, acao: string, folderId: string) {
-    if (err instanceof TokenExpiradoError) {
-      setTela({ tipo: 'login', mensagem: SESSAO_EXPIRADA });
-      return;
-    }
+    if (err instanceof TokenExpiradoError) return;
     setAviso(mensagemDeErro(err, acao));
     setTela({ tipo: 'estante', folderId });
+  }
+
+  async function handleContinuar() {
+    const r = await renovar();
+    if (r === 'ok') {
+      setSessao(null);
+      setFalhaRenovar('');
+      gravarAgora().catch(() => undefined); // sobe o progresso que ficou pendente
+      return;
+    }
+    if (r === 'acesso_restrito') {
+      setSessao(null);
+      setTela({ tipo: 'login', mensagem: MENSAGENS_LOGIN.acesso_restrito });
+      return;
+    }
+    setFalhaRenovar(MENSAGENS_LOGIN[r]);
   }
 
   /** Troca o livro na lista e, se ele estiver aberto, no leitor também. */
@@ -71,6 +90,7 @@ function App() {
       return;
     }
     setTela({ tipo: 'carregando' });
+    setSessao(null);
     try {
       const folderId = await ensureFolder();
       setBooks(await listBooks(folderId));
@@ -126,6 +146,18 @@ function App() {
     <EditDetails book={editando} onSalvo={livroAtualizado} onFechar={() => setEditando(null)} />
   );
 
+  const barraSessao = sessao && (
+    <div className="sessao" role="alert">
+      <span>
+        {sessao === 'expirando' ? 'Sua sessão vai expirar em breve.' : 'Sua sessão expirou.'}
+        {falhaRenovar && ` ${falhaRenovar}`}
+      </span>
+      <button type="button" onClick={handleContinuar}>
+        Continuar
+      </button>
+    </div>
+  );
+
   if (tela.tipo === 'login') {
     return <LoginScreen mensagem={tela.mensagem} onEntrar={handleEntrar} />;
   }
@@ -138,6 +170,7 @@ function App() {
     const { folderId, book } = tela;
     return (
       <>
+        {barraSessao}
         <Reader
           book={book}
           paginaInicial={progresso[book.id]?.page ?? 1}
@@ -164,44 +197,58 @@ function App() {
   }
 
   return (
-    <main>
-      <header>
-        <h1>{SITE_NAME}</h1>
-        <div className="acoes">
-          <button type="button" onClick={() => handleAdicionar(folderId)}>Adicionar livro</button>
-          <button type="button" onClick={() => handleVincular(folderId)}>Vincular da pasta</button>
-          <button type="button" onClick={() => atualizar(folderId)}>Atualizar</button>
-        </div>
-      </header>
+    <main className="biblioteca">
+    {barraSessao}
 
-      {aviso && <p role="alert">{aviso}</p>}
+    <header className="topo">
+      <h1>{SITE_NAME}</h1>
+    </header>
 
-      {ultimo && <ProgressBox book={ultimo.book} marca={ultimo.marca} onAbrir={abrirLivro} />}
+    {aviso && (
+      <p role="alert" className="aviso">
+        {aviso}
+      </p>
+    )}
 
-      <div className="busca">
-  <label className="busca-campo">
-    <span aria-hidden="true">🔍</span>
-    <input
-      type="search"
-      aria-label="Buscar por título, tag ou data (dd/mm/aaaa)"
-      placeholder="Título, tag ou dd/mm/aaaa"
-      value={termo}
-      onChange={(e) => setTermo(e.target.value)}
-    />
-  </label>
-  <select aria-label="Ordenar" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
-    <option value="recentes">Mais recentes</option>
-    <option value="az">A a Z</option>
-  </select>
-</div>
+    <div className="busca">
+      <label className="busca-campo">
+        <span aria-hidden="true">🔍</span>
+        <input
+          type="search"
+          aria-label="Buscar por título, tag ou data (dd/mm/aaaa)"
+          placeholder="Título, tag ou dd/mm/aaaa"
+          value={termo}
+          onChange={(e) => setTermo(e.target.value)}
+        />
+      </label>
+      <select aria-label="Ordenar" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+        <option value="recentes">Mais recentes</option>
+        <option value="az">A a Z</option>
+      </select>
+    </div>
 
     {semResultado ? (
-      <p>Nenhum livro encontrado para "{termo}".</p>
-      ) : (
-       <Shelf books={visiveis} onAbrir={abrirLivro} />
+      <p className="sem-resultado">Nenhum livro encontrado para "{termo}".</p>
+    ) : (
+      <Shelf books={visiveis} onAbrir={abrirLivro} />
     )}
-      {formulario}
-    </main>
+
+    <section className="quadros">
+      <DepotBox
+        folderId={folderId}
+        onAdicionar={() => handleAdicionar(folderId)}
+        onVincular={() => handleVincular(folderId)}
+        onAtualizar={() => atualizar(folderId)}
+      />
+      {ultimo ? (
+        <ProgressBox book={ultimo.book} marca={ultimo.marca} onAbrir={abrirLivro} />
+      ) : (
+        <div className="quadro quadro-vazio">Nenhuma leitura em andamento ainda.</div>
+      )}
+    </section>
+
+    {formulario}
+  </main>
   );
 }
 

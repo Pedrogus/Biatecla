@@ -276,3 +276,9 @@
 .detalhes label { display: flex; flex-direction: column; gap: 0.3rem; text-align: left; }
 .detalhes textarea { resize: vertical; font: inherit; }
 .detalhes-acoes { display: flex; justify-content: flex-end; gap: 0.5rem; }
+
+/* src/App.css (busca) */
+.busca { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 1rem 0 0.5rem; }
+.busca-campo { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 16rem; }
+.busca-campo input { flex: 1; min-width: 0; padding: 0.4rem 0.6rem; font: inherit; }
+.busca select { padding: 0.4rem; font: inherit; }

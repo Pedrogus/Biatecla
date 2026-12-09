@@ -13,6 +13,7 @@ import { Reader } from './reader/Reader';
 import { EditDetails } from './shelf/EditDetails';
 import { ProgressBox } from './shelf/ProgressBox';
 import { ultimoLido } from './shelf/progressMath';
+import { filtrarLivros, ordenarLivros, type Ordem } from './search/search';
 import { Shelf } from './shelf/Shelf';
 import './App.css';
 
@@ -43,6 +44,8 @@ function App() {
   const [progresso, setProgresso] = useState<Progresso>({});
   const [aviso, setAviso] = useState('');
   const [editando, setEditando] = useState<Book | null>(null);
+  const [termo, setTermo] = useState('');
+  const [ordem, setOrdem] = useState<Ordem>('recentes');
 
   /** Token vencido volta para o login; os outros erros viram aviso na estante. */
   function tratarErro(err: unknown, acao: string, folderId: string) {
@@ -152,6 +155,8 @@ function App() {
 
   const { folderId } = tela;
   const ultimo = ultimoLido(progresso, books);
+  const visiveis = ordenarLivros(filtrarLivros(books, termo), ordem);
+  const semResultado = books.length > 0 && visiveis.length === 0;
 
   function abrirLivro(book: Book) {
     setAviso('');
@@ -173,7 +178,28 @@ function App() {
 
       {ultimo && <ProgressBox book={ultimo.book} marca={ultimo.marca} onAbrir={abrirLivro} />}
 
-      <Shelf books={books} onAbrir={abrirLivro} />
+      <div className="busca">
+  <label className="busca-campo">
+    <span aria-hidden="true">🔍</span>
+    <input
+      type="search"
+      aria-label="Buscar por título, tag ou data (dd/mm/aaaa)"
+      placeholder="Título, tag ou dd/mm/aaaa"
+      value={termo}
+      onChange={(e) => setTermo(e.target.value)}
+    />
+  </label>
+  <select aria-label="Ordenar" value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)}>
+    <option value="recentes">Mais recentes</option>
+    <option value="az">A a Z</option>
+  </select>
+</div>
+
+    {semResultado ? (
+      <p>Nenhum livro encontrado para "{termo}".</p>
+      ) : (
+       <Shelf books={visiveis} onAbrir={abrirLivro} />
+    )}
       {formulario}
     </main>
   );

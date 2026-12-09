@@ -206,3 +206,39 @@
 .livro .pagina + .pagina,
 .livro .pagina-vazia { border-left: 1px solid rgb(0 0 0 / 0.2); }
 .pagina-erro { position: absolute; inset: auto 0 0 0; margin: 0; padding: 0.5rem; background: rgb(0 0 0 / 0.6); color: white; }
+
+
+/* src/App.css (estante de lombadas) */
+.estante {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding: 1rem 0.5rem 0;
+  border-bottom: 0.6rem solid #5b4636; /* a prateleira */
+  max-width: 100%;
+}
+.lombada {
+  flex: 0 0 2.75rem;
+  height: 13rem;
+  padding: 0.5rem 0;
+  border: 0;
+  border-radius: 3px 3px 0 0;
+  color: #f4efe6;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset -3px 0 0 rgb(0 0 0 / 0.25);
+}
+.lombada:hover,
+.lombada:focus-visible { transform: translateY(-0.4rem); }
+.lombada-titulo {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  max-height: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.85rem;
+}

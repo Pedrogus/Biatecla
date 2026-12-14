@@ -87,6 +87,9 @@ export function Reader({ book, paginaInicial, onVoltar, onErro, onDetalhes }: Re
   return (
     <div className="leitor">
       <header className="leitor-topo">
+        <button type="button" onClick={onDetalhes}>
+        Detalhes
+        </button>
         <button type="button" onClick={handleVoltar} disabled={saindo} aria-label="Voltar para a estante">
           &lt;
         </button>

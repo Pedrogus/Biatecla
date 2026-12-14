@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { useSetas, useTamanho } from './hooks';
-import { PageView } from './Pageview';
+import { PageView } from './PageView';
 
 interface BookModeProps {
   doc: PDFDocumentProxy;
